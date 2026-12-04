@@ -1,0 +1,6 @@
+/models/
+/outputs/
+/.venv/
+/local_ratings.sqlite3*
+__pycache__/
+/datasets/

@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111013">
+  <title>放映室 · 电影搜索与推荐</title>
+  <link rel="stylesheet" href="/static/cinema.css">
+</head>
+<body>
+  <header class="topbar page-width">
+    <a class="brand" href="#search">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>放映室</span>
+    </a>
+
+    <nav class="glass nav" aria-label="页面导航">
+      <a href="#search">搜索</a>
+      <a href="#recommendations">推荐</a>
+      <a href="#saved-ratings">我的评分</a>
+      <a href="#algorithm-comparison">算法对比</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="search" aria-labelledby="search-heading">
+      <div class="hero-inner page-width">
+        <div class="glass hero-content">
+          <h1 class="visually-hidden" id="search-heading">电影搜索</h1>
+          <div class="glass recommendation-switch search-modes" id="search-modes" role="group" aria-label="搜索方式">
+            <button type="button" data-mode="title" aria-pressed="true">片名搜索</button>
+            <button type="button" data-mode="semantic" aria-pressed="false">剧情搜索</button>
+          </div>
+          <form class="glass search-form" id="search-form">
+            <label class="visually-hidden" for="keyword" id="keyword-label">片名关键词</label>
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="keyword" type="search" placeholder="输入片名或关键词" required>
+            <button class="glass glass-button search-button" id="search-button" type="submit">搜索</button>
+          </form>
+          <label class="plot-rerank-option" id="plot-rerank-option" hidden>
+            <input id="plot-rerank" type="checkbox"> 关键词重排（实验）
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <div class="dashboard page-width">
+      <div class="primary">
+        <section class="panel" id="search-results" aria-labelledby="results-heading" hidden>
+          <div class="panel-heading">
+            <h2 id="results-heading">搜索结果</h2>
+            <p id="status" class="status" role="status"></p>
+          </div>
+          <ol id="results" class="search-results" role="list"></ol>
+        </section>
+
+        <section class="panel" id="recommendations" aria-labelledby="recommendations-heading">
+          <div class="panel-heading recommendation-heading">
+            <div>
+              <h2 id="recommendations-heading">电影推荐</h2>
+              <p id="recommendations-status" class="status" role="status">正在加载推荐…</p>
+            </div>
+            <div class="glass recommendation-switch" id="recommendation-algorithms" role="group" aria-label="推荐算法">
+              <button type="button" data-algorithm="itemcf" aria-pressed="true">ItemCF</button>
+              <button type="button" data-algorithm="lightgcn" aria-pressed="false">图向量推荐</button>
+              <button type="button" data-algorithm="hybrid" aria-pressed="false">融合推荐</button>
+            </div>
+          </div>
+          <ol id="recommendations-list" class="recommendation-list" role="list"></ol>
+        </section>
+      </div>
+
+      <section class="panel ratings-panel" id="saved-ratings" aria-labelledby="saved-ratings-heading">
+        <div class="panel-heading">
+          <h2 id="saved-ratings-heading">我的评分</h2>
+          <p id="saved-ratings-status" class="status" role="status">正在读取评分…</p>
+        </div>
+        <ul id="saved-ratings-list" class="ratings-list" role="list"></ul>
+      </section>
+    </div>
+
+    <section class="panel experiment-panel page-width" id="algorithm-comparison" aria-labelledby="experiment-heading">
+      <div class="experiment-heading">
+        <div>
+          <h2 id="experiment-heading">算法对比</h2>
+          <p class="status">MovieLens 验证样例。命中表示该用户在验证期给电影打了 4 星及以上。</p>
+        </div>
+        <div class="experiment-picker">
+          <label for="experiment-user">验证用户</label>
+          <select id="experiment-user" class="glass" disabled>
+            <option value="">正在加载…</option>
+          </select>
+        </div>
+      </div>
+      <p id="experiment-status" class="status" role="status">正在读取实验数据…</p>
+      <div class="comparison-grid" id="experiment-results" hidden>
+        <section class="comparison-column" aria-labelledby="experiment-itemcf-heading">
+          <div class="comparison-heading">
+            <h3 id="experiment-itemcf-heading">ItemCF · 门槛 3</h3>
+            <p id="experiment-itemcf-hits" class="status"></p>
+          </div>
+          <ol id="experiment-itemcf-list" class="comparison-list" role="list"></ol>
+        </section>
+        <section class="comparison-column" aria-labelledby="experiment-lightgcn-heading">
+          <div class="comparison-heading">
+            <h3 id="experiment-lightgcn-heading">LightGCN</h3>
+            <p id="experiment-lightgcn-hits" class="status"></p>
+          </div>
+          <ol id="experiment-lightgcn-list" class="comparison-list" role="list"></ol>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const form = document.querySelector("#search-form");
+    const keyword = document.querySelector("#keyword");
+    const keywordLabel = document.querySelector("#keyword-label");
+    const searchModeButtons = document.querySelectorAll("#search-modes button");
+    const searchButton = document.querySelector("#search-button");
+    const plotRerankOption = document.querySelector("#plot-rerank-option");
+    const plotRerank = document.querySelector("#plot-rerank");
+    const searchPanel = document.querySelector("#search-results");
+    const searchStatus = document.querySelector("#status");
+    const results = document.querySelector("#results");
+    const searchModes = {
+      title: { path: "/movies", label: "片名关键词", placeholder: "输入片名或关键词" },
+      semantic: { path: "/movies/semantic", label: "剧情描述", placeholder: "用一句话描述剧情" },
+    };
+    const algorithmButtons = document.querySelectorAll("#recommendation-algorithms button");
+    const recommendationDisplay = {
+      itemcf: {
+        heading: "个性化推荐",
+        endpoint: "/recommendations/personal",
+        label: (movie) => `ItemCF 分数 ${movie.itemcf_score.toFixed(3)}`,
+      },
+      lightgcn: {
+        heading: "图向量推荐",
+        endpoint: "/recommendations/graph",
+        label: (movie) => `图推荐分数 ${movie.graph_score.toFixed(3)}`,
+      },
+      hybrid: {
+        heading: "融合推荐",
+        endpoint: "/recommendations/hybrid",
+        label: (movie) => Number.isFinite(movie.fusion_score)
+          ? `融合分 ${movie.fusion_score.toFixed(4)}`
+          : `热门补位 · 高分 ${movie.high_rating_count} 次`,
+      },
+      popular: {
+        heading: "热门推荐",
+        label: (movie) => `高分 ${movie.high_rating_count} 次`,
+      },
+    };
+    const aliasMatchLabels = {
+      alias: "中文片名匹配",
+      alias_partial: "部分片名匹配",
+      alias_fuzzy: "相似片名",
+    };
+    let activeSearchMode = "title";
+    let activeAlgorithm = "itemcf";
+    let latestRecommendationsRequest = 0;
+    let latestRatingsRequest = 0;
+
+    function setStatus(element, message, kind = "neutral") {
+      element.textContent = message;
+      element.dataset.kind = kind;
+    }
+
+    function scoreLabel(text) {
+      const label = document.createElement("span");
+      label.className = "score-label";
+      label.textContent = text;
+      return label;
+    }
+    
+    function createPlotDetails(movie) {
+      const details = document.createElement("details");
+      details.className = "plot-details";
+
+      const summary = document.createElement("summary");
+      summary.className = "glass glass-button plot-toggle";
+      summary.textContent = "查看剧情";
+
+      const content = document.createElement("div");
+      content.className = "plot-content";
+      content.setAttribute("aria-live", "polite");
+      details.append(summary, content);
+
+      let loading = false;
+      let loaded = false;
+
+      details.addEventListener("toggle", async () => {
+        // 首次展开时加载这一部电影的详情。
+        if (!details.open || loading || loaded) return;
+
+        loading = true;
+        content.textContent = "正在加载剧情…";
+        try {
+          const response = await fetch(`/movies/${movie.movieId}/details`);
+          if (!response.ok) throw new Error("详情请求失败");
+          const data = await response.json();
+
+          const titles = document.createElement("p");
+          titles.className = "plot-titles";
+          titles.textContent = data.chinese_titles.join(" / ") || "暂无中文译名";
+
+          const metadata = document.createElement("p");
+          metadata.className = "plot-meta";
+          const genres = data.genres === "(no genres listed)" ? "" : data.genres.split("|").join(" / ");
+          metadata.textContent = [data.original_title, data.year, genres].filter(Boolean).join(" · ");
+
+          const plot = document.createElement("p");
+          plot.className = "plot-text";
+          plot.textContent = data.plot_zh || "暂无中文剧情";
+          content.replaceChildren(titles, metadata, plot);
+
+          if (data.source_url?.startsWith("https://")) {
+            const source = document.createElement("a");
+            source.className = "plot-source";
+            source.textContent = "剧情来源";
+            source.href = data.source_url;
+            source.target = "_blank";
+            source.rel = "noopener noreferrer";
+            content.append(source);
+          }
+
+          loaded = true;
+        } catch {
+          content.textContent = "剧情加载失败，收起后再展开重试。";
+        } finally {
+          loading = false;
+        }
+      });
+
+      return details;
+    }
+
+    function filmInfo(movie) {
+      const info = document.createElement("div");
+      info.className = "film-info";
+
+      const title = document.createElement("h3");
+      title.className = "film-title";
+      title.textContent = movie.matched_alias || movie.title;
+      info.append(title);
+
+      if (movie.matched_alias && movie.matched_alias !== movie.title) {
+        const originalTitle = document.createElement("p");
+        originalTitle.className = "film-genres";
+        originalTitle.textContent = movie.title;
+        info.append(originalTitle);
+      }
+
+      if (movie.genres && movie.genres !== "(no genres listed)") {
+        const genres = document.createElement("p");
+        genres.className = "film-genres";
+        genres.textContent = movie.genres.split("|").join(" · ");
+        info.append(genres);
+      }
+      return info;
+    }
+
+    searchModeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        activeSearchMode = button.dataset.mode;
+        searchModeButtons.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+        const mode = searchModes[activeSearchMode];
+        keyword.placeholder = mode.placeholder;
+        keywordLabel.textContent = mode.label;
+        plotRerankOption.hidden = activeSearchMode !== "semantic";
+        if (activeSearchMode === "semantic") {
+          keyword.maxLength = 2000;
+        } else {
+          keyword.removeAttribute("maxlength");
+        }
+      });
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (searchButton.disabled) return;
+      const mode = searchModes[activeSearchMode];
+      const query = keyword.value.trim();
+      const usePlotRerank = activeSearchMode === "semantic" && plotRerank.checked;
+      searchPanel.hidden = false;
+      results.replaceChildren();
+      if (!query) {
+        setStatus(searchStatus, `请输入${mode.label}。`);
+        return;
+      }
+
+      searchButton.disabled = true;
+      plotRerank.disabled = true;
+      searchModeButtons.forEach((button) => { button.disabled = true; });
+      setStatus(searchStatus, "正在搜索…");
+      try {
+        const params = new URLSearchParams({ q: query });
+        if (usePlotRerank) params.set("rerank", "true");
+        const response = await fetch(mode.path + "?" + params);
+        if (response.status === 503 && activeSearchMode === "semantic") {
+          const { detail } = await response.json();
+          setStatus(searchStatus, detail, "error");
+          return;
+        }
+        if (!response.ok) {
+          throw new Error("搜索请求失败");
+        }
+
+        const { items } = await response.json();
+        const rows = items.map((movie) => {
+          const row = document.createElement("li");
+          row.className = "search-card";
+          const detail = document.createElement("div");
+          detail.className = "film-detail";
+          const scoreName = movie.match_type === "semantic" ? "语义相似度" : "相似度";
+          const matchLabel = aliasMatchLabels[movie.match_type] ?? `${scoreName} ${movie.similarity.toFixed(3)}`;
+          detail.append(filmInfo(movie), scoreLabel(matchLabel));
+          row.append(detail, createRatingForm(movie), createPlotDetails(movie));
+          return row;
+        });
+        results.replaceChildren(...rows);
+        const emptyMessage = activeSearchMode === "title"
+          ? "没有找到匹配的片名。可试试英文名，或切换到剧情搜索。"
+          : "没有找到匹配的电影。";
+        const orderLabel = usePlotRerank ? " · 关键词重排" : "";
+        setStatus(searchStatus, items.length ? `找到 ${items.length} 条结果${orderLabel}` : emptyMessage);
+      } catch {
+        setStatus(searchStatus, "搜索失败，请稍后重试。", "error");
+      } finally {
+        searchButton.disabled = false;
+        plotRerank.disabled = false;
+        searchModeButtons.forEach((button) => { button.disabled = false; });
+      }
+    });
+
+    // 每部搜索结果使用自己的电影编号提交评分。
+    function createRatingForm(movie) {
+      const ratingForm = document.createElement("form");
+      ratingForm.className = "rating-form";
+
+      const ratingInput = document.createElement("input");
+      ratingInput.className = "glass rating-input";
+      ratingInput.type = "number";
+      ratingInput.min = "0.5";
+      ratingInput.max = "5";
+      ratingInput.step = "0.5";
+      ratingInput.required = true;
+      ratingInput.placeholder = "0.5–5 星";
+      ratingInput.setAttribute("aria-label", `${movie.title} 的评分`);
+
+      const saveButton = document.createElement("button");
+      saveButton.className = "glass glass-button";
+      saveButton.type = "submit";
+      saveButton.textContent = "保存评分";
+
+      const feedback = document.createElement("span");
+      feedback.className = "status rating-feedback";
+      feedback.setAttribute("role", "status");
+
+      ratingForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveButton.disabled = true;
+        setStatus(feedback, "正在保存…");
+        try {
+          const response = await fetch("/ratings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              movie_id: movie.movieId,
+              rating: ratingInput.valueAsNumber,
+            }),
+          });
+          if (!response.ok) {
+            throw new Error("评分保存失败");
+          }
+          const saved = await response.json();
+          setStatus(feedback, `已保存 ${saved.rating} 星`, "success");
+          await Promise.all([loadSavedRatings(), loadRecommendations()]);
+        } catch {
+          setStatus(feedback, "保存失败，请重试。", "error");
+        } finally {
+          saveButton.disabled = false;
+        }
+      });
+
+      ratingForm.append(ratingInput, saveButton, feedback);
+      return ratingForm;
+    }
+
+    async function loadRecommendations({ reset = false } = {}) {
+      const requestId = ++latestRecommendationsRequest;
+      const selectedAlgorithm = activeAlgorithm;
+      const heading = document.querySelector("#recommendations-heading");
+      const status = document.querySelector("#recommendations-status");
+      const list = document.querySelector("#recommendations-list");
+
+      if (reset) {
+        heading.textContent = recommendationDisplay[selectedAlgorithm].heading;
+        list.replaceChildren();
+        setStatus(status, "正在加载推荐…");
+      }
+
+      const url = recommendationDisplay[selectedAlgorithm].endpoint;
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error("推荐读取失败");
+        }
+
+        const { method, items, seed_count: seedCount } = await response.json();
+        // 快速切换算法或多次保存时，只显示最新请求返回的推荐。
+        if (requestId !== latestRecommendationsRequest) return;
+
+        const display = recommendationDisplay[method];
+        heading.textContent = display.heading;
+        const rows = items.map((movie) => {
+          const row = document.createElement("li");
+          row.className = "recommendation-card";
+          const content = document.createElement("div");
+          content.className = "recommendation-content";
+          content.append(filmInfo(movie), scoreLabel(display.label(movie)));
+          row.append(content);
+          return row;
+        });
+        list.replaceChildren(...rows);
+        if (!items.length) {
+          setStatus(status, "暂无可推荐电影。");
+        } else if (method === "lightgcn") {
+          setStatus(status, `从「我的评分」使用了 ${seedCount} 部高分电影`);
+        } else if (selectedAlgorithm === "lightgcn") {
+          setStatus(status, "图向量推荐暂不可用，当前显示热门榜。");
+        } else if (selectedAlgorithm === "hybrid" && method === "popular") {
+          setStatus(status, "暂无个性化候选，当前显示热门推荐。");
+        } else {
+          setStatus(status, "");
+        }
+      } catch {
+        if (requestId === latestRecommendationsRequest) {
+          setStatus(status, "推荐加载失败，请刷新重试。", "error");
+        }
+      }
+    }
+
+    for (const button of algorithmButtons) {
+      button.addEventListener("click", () => {
+        const algorithm = button.dataset.algorithm;
+        if (activeAlgorithm === algorithm) return;
+
+        activeAlgorithm = algorithm;
+        for (const option of algorithmButtons) {
+          option.setAttribute("aria-pressed", String(option === button));
+        }
+        loadRecommendations({ reset: true });
+      });
+    }
+
+    async function loadSavedRatings() {
+      const requestId = ++latestRatingsRequest;
+      const status = document.querySelector("#saved-ratings-status");
+      const list = document.querySelector("#saved-ratings-list");
+      try {
+        const response = await fetch("/ratings", { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error("评分读取失败");
+        }
+
+        const { items } = await response.json();
+        if (requestId !== latestRatingsRequest) return;
+
+        const rows = items.map((item) => {
+          const row = document.createElement("li");
+          row.className = "rating-row";
+          const rating = scoreLabel(`${item.rating} 星`);
+          rating.classList.add("saved-score");
+          row.append(filmInfo(item), rating);
+          return row;
+        });
+        list.replaceChildren(...rows);
+        setStatus(status, items.length ? "" : "搜索一部电影并打分，评分会显示在这里。");
+      } catch {
+        if (requestId === latestRatingsRequest) {
+          setStatus(status, "评分读取失败，请刷新重试。", "error");
+        }
+      }
+    }
+
+
+    function comparisonRow(movie, change) {
+      const row = document.createElement("li");
+      row.className = "comparison-row";
+
+      const rank = document.createElement("span");
+      rank.className = "comparison-rank";
+      rank.textContent = String(movie.rank).padStart(2, "0");
+      rank.setAttribute("aria-label", `第 ${movie.rank} 名`);
+
+      const body = document.createElement("div");
+      const title = document.createElement("h4");
+      title.className = "film-title";
+      title.textContent = movie.title;
+      body.append(title);
+
+      if (change || movie.validation_hit) {
+        const labels = document.createElement("div");
+        labels.className = "comparison-labels";
+        if (change) {
+          const label = scoreLabel(change.text);
+          label.classList.add("rank-change", change.tone);
+          labels.append(label);
+        }
+        if (movie.validation_hit) {
+          const label = scoreLabel("验证命中");
+          label.classList.add("comparison-hit");
+          labels.append(label);
+        }
+        body.append(labels);
+      }
+
+      row.append(rank, body);
+      return row;
+    }
+
+    function graphRankChange(movie, previousRank) {
+      if (previousRank === undefined) return { text: "新进榜", tone: "positive" };
+      const difference = previousRank - movie.rank;
+      if (difference > 0) return { text: `前移 ${difference} 位`, tone: "positive" };
+      if (difference < 0) return { text: `后移 ${-difference} 位`, tone: "neutral" };
+      return null;
+    }
+
+    function renderComparison(comparison, depth, status) {
+      const oldRanks = new Map(comparison.itemcf.map((movie) => [movie.movieId, movie.rank]));
+      const graphIds = new Set(comparison.lightgcn.map((movie) => movie.movieId));
+      const overlap = comparison.itemcf.filter((movie) => graphIds.has(movie.movieId)).length;
+
+      document.querySelector("#experiment-lightgcn-heading").textContent = `LightGCN · ${depth} 层`;
+      setStatus(status, `候选范围内验证高分 ${comparison.relevant_count} 部 · 榜单重叠 ${overlap} 部`);
+
+      document.querySelector("#experiment-itemcf-list").replaceChildren(
+        ...comparison.itemcf.map((movie) => comparisonRow(
+          movie, graphIds.has(movie.movieId) ? null : { text: "移出榜单", tone: "neutral" }
+        ))
+      );
+      document.querySelector("#experiment-lightgcn-list").replaceChildren(
+        ...comparison.lightgcn.map((movie) => comparisonRow(movie, graphRankChange(movie, oldRanks.get(movie.movieId))))
+      );
+      for (const method of ["itemcf", "lightgcn"]) {
+        const movies = comparison[method];
+        const hits = movies.filter((movie) => movie.validation_hit).length;
+        document.querySelector(`#experiment-${method}-hits`).textContent = `推荐 ${movies.length} 部 · 命中 ${hits} 部`;
+      }
+    }
+
+    async function loadAlgorithmComparison() {
+      const selector = document.querySelector("#experiment-user");
+      const status = document.querySelector("#experiment-status");
+      try {
+        const response = await fetch("/experiments/lightgcn", { cache: "no-store" });
+        if (response.status === 404) {
+          setStatus(status, "运行 LightGCN 训练后，即可查看算法对比。");
+          selector.options[0].textContent = "暂无实验数据";
+          return;
+        }
+        if (!response.ok) throw new Error("实验数据读取失败");
+
+        const { users, lightgcn_depth: depth } = await response.json();
+        if (!users.length) throw new Error("实验中没有验证用户");
+
+        const choices = new Map(users.map((user) => [String(user.userId), user]));
+        selector.replaceChildren(...users.map((user) => new Option(`${user.userId} 号用户`, String(user.userId))));
+        selector.value = choices.has("21") ? "21" : String(users[0].userId);
+        const showSelectedUser = () => renderComparison(choices.get(selector.value), depth, status);
+        selector.addEventListener("change", showSelectedUser);
+        showSelectedUser();
+        selector.disabled = false;
+        document.querySelector("#experiment-results").hidden = false;
+      } catch {
+        setStatus(status, "算法对比加载失败，请刷新重试。", "error");
+        selector.options[0].textContent = "加载失败";
+      }
+    }
+
+    loadRecommendations();
+    loadSavedRatings();
+    loadAlgorithmComparison();
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+﻿query,query_type,relevant_movie_ids,baseline_rank,baseline_top_title,baseline_hit_at_1,baseline_hit_at_10,baseline_reciprocal_rank,candidate_rank,candidate_top_title,candidate_hit_at_1,candidate_hit_at_10,candidate_reciprocal_rank,improved,worsened,baseline_ms,candidate_ms,rerank_ms
+一个珍藏玩具就要被装进货箱送到展馆，牛仔最后想跟赶来救他的伙伴回去,续集辨析,3114,1,Toy Story 2 (1999),True,True,1.0,1,Toy Story 2 (1999),True,True,1.0,False,False,27.6929999999993,29.12770000011733,1.4347000001180277
+小男孩要换房子，争宠的木偶牛仔和宇航员玩具在路上并肩赶车,续集辨析,1,1,Toy Story (1995),True,True,1.0,1,Toy Story (1995),True,True,1.0,False,False,29.048599999896396,30.44539999996232,1.396800000065923
+动物早就在另一处岛上自行繁殖，有人登岛是为了把其中几个抓到城里供人观看,续集辨析,1544,1,"Lost World: Jurassic Park, The (1997)",True,True,1.0,2,Jurassic Park (1993),False,True,0.5,False,True,29.00180000006003,30.148800000006304,1.1469999999462743
+那座海岛是富豪开设的观光区，游客到了以后才发现安全设施挡不住逃脱的恐龙,续集辨析,480,1,Jurassic Park (1993),True,True,1.0,1,Jurassic Park (1993),True,True,1.0,False,False,29.10939999992479,29.99069999987114,0.88129999994635
+碎屑扫过正在维修的太空任务，女工程师得离开损毁的航天飞机，在近地轨道另找出路,航天辨析,104841,1,Gravity (2013),True,True,1.0,1,Gravity (2013),True,True,1.0,False,False,30.531099999961953,31.471199999941746,0.9400999999797932
+航天员在舱外被飞来的碎片撞散，失去母船后尝试利用其他飞行器降落到地球,航天辨析,104841,1,Gravity (2013),True,True,1.0,1,Gravity (2013),True,True,1.0,False,False,25.81200000008721,27.083100000027116,1.2710999999399064
+飞向月球的任务半途停止，三个人转到备用小舱里，靠地面团队算出返回方案,航天辨析,150,1,Apollo 13 (1995),True,True,1.0,1,Apollo 13 (1995),True,True,1.0,False,False,24.387099999785278,25.617899999815563,1.2308000000302854
+机组刚准备执行月球任务，氧气设备就坏了，休斯敦的控制人员要想办法接他们回去,航天辨析,150,1,Apollo 13 (1995),True,True,1.0,1,Apollo 13 (1995),True,True,1.0,False,False,24.306900000055975,25.610099999994418,1.3031999999384425
+分不清是真实还是一段电脑程序，他脱离控制醒来才发现自己一直躺在机器里,其他题材,2571,2,"Silence of the Lambs, The (1991)",False,True,0.5,1,"Matrix, The (1999)",True,True,1.0,True,False,23.592699999881006,25.01910000000862,1.4264000001276145
+对机器的斗争来到人类剩下的城市，既要从模拟环境救人，又要保护现实据点,其他题材,6365,1,"Matrix Reloaded, The (2003)",True,True,1.0,1,"Matrix Reloaded, The (2003)",True,True,1.0,False,False,26.237900000069203,27.081700000053388,0.843799999984185
+一家人误闯到妖怪的地方，爸妈变成猪，女孩只好在澡堂里打工想办法送他们回去,其他题材,5618,1,Spirited Away (Sen to Chihiro no kamikakushi) (2001),True,True,1.0,1,Spirited Away (Sen to Chihiro no kamikakushi) (2001),True,True,1.0,False,False,28.556100000059814,29.928400000017064,1.3722999999572494
+一个人白天工作晚上睡不着，和卖肥皂的朋友约人互相打斗，后来的事逐渐失控,其他题材,2959,1,Fight Club (1999),True,True,1.0,1,Fight Club (1999),True,True,1.0,False,False,26.19349999986298,27.054199999838602,0.8606999999756226
