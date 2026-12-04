@@ -66,7 +66,7 @@ $index = (Get-ChildItem -LiteralPath 'outputs/semantic_search' -Directory -Filte
 & $python -X utf8 train_lightgcn.py --device cpu --epochs 12 --seed 42 --output-dir outputs/lightgcn_formal
 ~~~
 
-## 第 45 周 · 读取电影和评分表
+## 读取电影和评分表
 
 使用 GroupLens 的 MovieLens Small。数据放在仓库根目录下的 `datasets/ml-latest-small/`，这个目录直接包含 `movies.csv` 和 `ratings.csv`。 [官方数据下载](https://files.grouplens.org/datasets/movielens/ml-latest-small.zip) · [字段说明](https://files.grouplens.org/datasets/movielens/ml-latest-small-README.html)
 
